@@ -1,13 +1,18 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
-const connectDB = require('./config/db');
+const { connectDB } = require('./config/db');
 
 // Load environment variables
 dotenv.config();
 
 // Connect to database
 connectDB();
+
+// Initialize event subscribers
+require('./subscribers/userSubscriber');
+require('./subscribers/invitationSubscriber');
+require('./subscribers/expenseSubscriber');
 
 // Create Express app
 const app = express();

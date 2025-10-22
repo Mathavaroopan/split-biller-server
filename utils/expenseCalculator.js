@@ -1,3 +1,5 @@
+const getSplitStrategy = require('./strategies/splits');
+
 /**
  * Calculate expense splits based on the specified type
  * @param {number} amount - Total expense amount
@@ -15,56 +17,8 @@ const calculateSplits = (amount, splitType, users, splitDetails = {}) => {
     throw new Error('No users provided for split calculation');
   }
 
-  const splits = [];
-  
-  switch (splitType) {
-    case 'equal':
-      const share = amount / users.length;
-      for (const userId of users) {
-        splits.push({
-          user: userId,
-          share: parseFloat(share.toFixed(2))
-        });
-      }
-      break;
-    
-    case 'percentage':
-      // For percentage splits, validate total is 100%
-      const totalPercentage = Object.values(splitDetails).reduce((sum, val) => sum + parseFloat(val), 0);
-      if (Math.abs(totalPercentage - 100) > 0.01) {
-        throw new Error('Total percentage must equal 100%');
-      }
-      
-      for (const userId in splitDetails) {
-        const percentage = parseFloat(splitDetails[userId]);
-        const share = (percentage / 100) * amount;
-        splits.push({
-          user: userId,
-          share: parseFloat(share.toFixed(2))
-        });
-      }
-      break;
-    
-    case 'exact':
-      // For exact splits, validate total equals expense amount
-      const totalExact = Object.values(splitDetails).reduce((sum, val) => sum + parseFloat(val), 0);
-      if (Math.abs(totalExact - amount) > 0.01) {
-        throw new Error('Total of exact shares must equal expense amount');
-      }
-      
-      for (const userId in splitDetails) {
-        splits.push({
-          user: userId,
-          share: parseFloat(parseFloat(splitDetails[userId]).toFixed(2))
-        });
-      }
-      break;
-    
-    default:
-      throw new Error('Invalid split type');
-  }
-  
-  return splits;
+  const strategy = getSplitStrategy(splitType);
+  return strategy({ amount, users, splitDetails });
 };
 
 /**
