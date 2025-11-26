@@ -1,5 +1,4 @@
-const Group = require('../models/Group');
-const User = require('../models/User');
+const GroupService = require('../services/GroupService');
 const InviteToken = require('../models/InviteToken');
 const Invitation = require('../models/Invitation');
 const Notification = require('../models/Notification');
@@ -8,36 +7,22 @@ const { sendInviteEmail } = require('../utils/emailService');
 const { INVITE_TOKEN_EXPIRY } = require('../config/constants');
 const mongoose = require('mongoose');
 const Expense = require('../models/Expense');
+const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+
+// Initialize service
+const groupService = new GroupService();
 
 // @desc    Create a new group
 // @route   POST /api/groups
 // @access  Private
 const createGroup = async (req, res) => {
   try {
-    const { name } = req.body;
-    
-    if (!name) {
-      return res.status(400).json({ message: 'Group name is required' });
-    }
-    
-    const group = await Group.create({
-      name,
-      members: [req.user._id], // Add creator as first member
-      createdBy: req.user._id
-    });
-    
-    // Add group to user's groups
-    await User.findByIdAndUpdate(
-      req.user._id,
-      { $push: { groups: group._id } },
-      { new: true }
-    );
-    
+    const group = await groupService.createGroup(req.body, req.user._id);
     res.status(201).json(group);
   } catch (error) {
     console.error('Create group error:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(400).json({ message: error.message });
   }
 };
 
@@ -46,16 +31,11 @@ const createGroup = async (req, res) => {
 // @access  Private
 const getUserGroups = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).populate('groups');
-    
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    
-    res.json(user.groups);
+    const groups = await groupService.getUserGroups(req.user._id);
+    res.json(groups);
   } catch (error) {
     console.error('Get user groups error:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: error.message });
   }
 };
 
@@ -64,23 +44,11 @@ const getUserGroups = async (req, res) => {
 // @access  Private
 const getGroupDetails = async (req, res) => {
   try {
-    const group = await Group.findById(req.params.id)
-      .populate('members', 'name email phone')
-      .populate('createdBy', 'name email');
-    
-    if (!group) {
-      return res.status(404).json({ message: 'Group not found' });
-    }
-    
-    // Check if user is a member of the group
-    if (!group.members.some(member => member._id.toString() === req.user._id.toString())) {
-      return res.status(403).json({ message: 'Not authorized to access this group' });
-    }
-    
+    const group = await groupService.getGroupById(req.params.id, req.user._id);
     res.json(group);
   } catch (error) {
     console.error('Get group details error:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(403).json({ message: error.message });
   }
 };
 
